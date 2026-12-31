@@ -13,9 +13,9 @@ public sealed class TunnelConnectionListener(TunnelEndpoint endpoint, ITunnelIdP
 
     public async ValueTask<ConnectionContext?> AcceptAsync(CancellationToken cancellationToken = default)
     {
-        var linkedToken = CancellationTokenSource
-            .CreateLinkedTokenSource(unbindTokenSource.Token, cancellationToken)
-            .Token;
+        using var linkedTokenSource = CancellationTokenSource
+            .CreateLinkedTokenSource(unbindTokenSource.Token, cancellationToken);
+        var linkedToken = linkedTokenSource.Token;
         
         while (! linkedToken.IsCancellationRequested)
         {
