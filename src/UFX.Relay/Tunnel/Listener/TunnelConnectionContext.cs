@@ -14,6 +14,7 @@ public class TunnelConnectionContext : ConnectionContext,
     IConnectionLifetimeFeature,
     IConnectionTransportFeature
 {
+    private static readonly TimeSpan CloseTimeout = TimeSpan.FromMinutes(2);
     private readonly CancellationTokenSource cts = new();
     private readonly MultiplexingStream.Channel channel;
 
@@ -44,5 +45,22 @@ public class TunnelConnectionContext : ConnectionContext,
     public override void Abort() {
         channel.Dispose();
         cts.Cancel();
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await Transport.Output.CompleteAsync();
+        await Transport.Input.CompleteAsync();
+        _ = CloseChannelAsync();
+    }
+
+    // Disposing a channel discards data that has not been sent yet, so give the remote end time to read the
+    // rest of the response and close its side before terminating the channel.
+    private async Task CloseChannelAsync()
+    {
+#pragma warning disable VSTHRD003 // Waiting on (Completion) task outside context
+        await channel.Completion.WaitAsync(CloseTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+#pragma warning restore VSTHRD003 // Waiting on (Completion) task outside context
+        channel.Dispose();
     }
 }

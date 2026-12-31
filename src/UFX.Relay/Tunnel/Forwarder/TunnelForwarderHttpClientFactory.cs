@@ -33,7 +33,11 @@ public class TunnelForwarderHttpClientFactory(ITunnelManager tunnelManager, IHtt
                 var tunnel = await tunnelManager.GetOrCreateTunnelAsync(relayId, token);
                 if (tunnel == null) throw new ConnectionAbortedException($"Tunnel {relayId} not found");
                 var channel = await tunnel.GetChannelAsync(tunnel is TunnelHost ? httpContext!.Connection.Id : null, token);
-                return channel.AsStream();
+                // Disposing the stream only completes the channel's pipes. The channel stays registered with the
+                // MultiplexingStream on both ends of the tunnel until it is disposed explicitly.
+                var stream = new MonitoringStream(channel.AsStream());
+                stream.Disposed += (_, _) => channel.Dispose();
+                return stream;
             },
         };
         return new HttpMessageInvoker(handler, true);

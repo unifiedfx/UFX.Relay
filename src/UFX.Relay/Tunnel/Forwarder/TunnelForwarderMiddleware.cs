@@ -23,7 +23,8 @@ public class TunnelForwarderMiddleware(IHttpForwarder forwarder, TunnelForwarder
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
-        var client = clientFactory.CreateClient(new ForwarderHttpClientContext {NewConfig = HttpClientConfig.Empty});
+        // The client is created per request, so it must be disposed to close its pooled connection and tunnel channel.
+        using var client = clientFactory.CreateClient(new ForwarderHttpClientContext {NewConfig = HttpClientConfig.Empty});
         //Note: The destination prefix needs to be http so that SSL in not used over the multiplex channel, instead the websocket should use SSL/WSS
         var destinationPrefix = $"http://{context.Request.Host}";
         if (options.Value.Transformer != null) transformer ??= builder.Create(options.Value.Transformer);
